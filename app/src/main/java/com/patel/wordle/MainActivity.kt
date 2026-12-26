@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
-import kotlin.math.abs
+import java.security.MessageDigest
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,8 +36,7 @@ private val Key = Color(0xFF818384)
 
 @Composable
 fun WordleScreen(valid: Set<String>, answers: List<String>) {
-    val day = LocalDate.now().toEpochDay()
-    var target by remember { mutableStateOf(answers[abs(day % answers.size).toInt()].uppercase()) }
+    var target by remember { mutableStateOf(dailyAnswer(answers, LocalDate.now(), 0)) }
     var guesses by remember { mutableStateOf(listOf<String>()) }
     var current by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("Guess the 5-letter word") }
@@ -107,7 +106,7 @@ fun WordleScreen(valid: Set<String>, answers: List<String>) {
         if (finished) {
             Button(onClick = {
                 guesses = emptyList(); current = ""; finished = false
-                target = answers[abs((LocalDate.now().toEpochDay() + ++hardReset) % answers.size).toInt()].uppercase()
+                target = dailyAnswer(answers, LocalDate.now(), ++hardReset)
                 message = "New game. Good luck!"
             }, colors = ButtonDefaults.buttonColors(containerColor = Green)) { Text("NEW GAME") }
         }
@@ -121,4 +120,12 @@ private fun KeyButton(label: String, color: Color, modifier: Modifier, onClick: 
     Box(modifier.padding(horizontal = 2.dp).height(48.dp).background(color, RoundedCornerShape(5.dp)).clickable { onClick() }, contentAlignment = Alignment.Center) {
         Text(label, color = Color.White, fontSize = if(label.length > 1) 11.sp else 15.sp, fontWeight = FontWeight.Bold)
     }
+}
+
+private fun dailyAnswer(answers: List<String>, date: LocalDate, gameNumber: Int): String {
+    val seed = "wordle-by-patel-v2|$date|$gameNumber"
+    val digest = MessageDigest.getInstance("SHA-256").digest(seed.toByteArray(Charsets.UTF_8))
+    val number = digest.take(8).fold(0L) { value, byte -> (value shl 8) or (byte.toLong() and 0xffL) }
+    val index = java.lang.Long.remainderUnsigned(number, answers.size.toLong()).toInt()
+    return answers[index].uppercase()
 }
